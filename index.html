@@ -41,13 +41,35 @@
   #intro .row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
   #intro .btn.alt { background: rgba(40,16,100,.5); border-color: #8466e8; box-shadow: 0 0 20px rgba(110,70,230,.4); }
   #intro em { display: block; margin-top: 22px; font: 400 11px 'Cinzel', serif; font-style: normal; letter-spacing: .18em; color: #6f62a4; }
+
+  /* ---------- phones: everything centred, bigger tap targets, safe areas (notch / home bar) ---------- */
+  @media (max-width: 640px) {
+    #brand { left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 14px); text-align: center; font-size: 10px; letter-spacing: .26em; }
+    #ctl { left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 40px); justify-content: center; gap: 10px; }
+    .pill { padding: 11px 16px; font-size: 11px; min-height: 40px; }
+    #cap { bottom: 20vh; width: 92vw; font-size: 19px; line-height: 1.45; letter-spacing: .03em; }
+    #hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 5vh); font-size: 11px; }
+    #reg { bottom: calc(env(safe-area-inset-bottom, 0px) + 7vh); padding: 15px 28px; font-size: 14px; letter-spacing: .18em; }
+    #intro { padding: 16px; }
+    #intro .card { padding: 34px 18px; outline-offset: 5px; }
+    #intro .row { flex-direction: column; align-items: center; }
+    #intro .btn { width: min(320px, 100%); text-align: center; }
+    #intro p { letter-spacing: .12em; font-size: 12px; }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {      /* phone held sideways */
+    #brand { display: none; }
+    #ctl { top: 8px; }
+    #cap { bottom: 12vh; font-size: 16px; }
+    #reg { bottom: 4vh; padding: 11px 24px; }
+    #hint { display: none; }
+  }
 </style>
 </head>
 <body>
 <div id="track"></div>
 <div id="vig"></div>
 <div id="brand">THE LAST SURVIVORS · <b>ESCAPE ROOM</b></div>
-<div id="ctl"><button class="pill" id="autoBtn" type="button">▶ AUTO-NARRATE</button><button class="pill" id="sndBtn" type="button">SOUND: ON</button></div>
+<div id="ctl"><button class="pill" id="autoBtn" type="button">▶ AUTO-NARRATE</button></div>
 <div id="cap" aria-live="polite"></div>
 <div id="hint">SCROLL ↓</div>
 <div id="bar"></div>
@@ -197,7 +219,7 @@ function flicker(t) {
 
 /* ======================= scroll -> story position, doors ======================= */
 const track = document.getElementById('track'), cap = document.getElementById('cap'), hint = document.getElementById('hint'), reg = document.getElementById('reg'), bar = document.getElementById('bar');
-const autoBtn = document.getElementById('autoBtn'), sndBtn = document.getElementById('sndBtn');
+const autoBtn = document.getElementById('autoBtn');
 const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
 const prog = () => Math.min(1, Math.max(0, scrollY / maxScroll()));
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -211,15 +233,17 @@ let started = false, auto = false, muted = false, cur = 0, openAmt = 1, thumped 
 
 /* ---- ambience (generated, no files) ---- */
 let AC, master;
-const BG_SRC = 'bgsound/horror.mp3', BG_VOL = .35, BG_DUCK = .16;   // background loop: normal volume / lowered while the narrator talks
-let bg = null;
+const BG_SRC = 'bgsound/horro.mp3', BG_VOL = .35, BG_DUCK = .16;   // background loop: normal volume / lowered while the narrator talks
+let bg = null, bgGain = null; const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function startAudio() {
   AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.connect(AC.destination);   // only used for the door "thump"
+  AC.resume && AC.resume();
   bg = new Audio(BG_SRC); bg.loop = true; bg.volume = auto ? BG_DUCK : BG_VOL; bg.muted = muted;
+  if (IOS) { const src = AC.createMediaElementSource(bg); bgGain = AC.createGain(); bgGain.gain.value = auto ? BG_DUCK : BG_VOL; src.connect(bgGain); bgGain.connect(master); }
   bg.onerror = () => console.warn('[bgsound] cannot load', bg.src, '- check the path/file name');
   bg.play().catch((e) => console.warn('[bgsound] play refused:', e.name));
 }
-const duck = (on) => { if (bg) bg.volume = on ? BG_DUCK : BG_VOL; };
+const duck = (on) => { if (bgGain) bgGain.gain.value = on ? BG_DUCK : BG_VOL; else if (bg) bg.volume = on ? BG_DUCK : BG_VOL; };
 document.addEventListener('visibilitychange', () => { if (!bg) return; if (document.hidden) bg.pause(); else if (!muted) bg.play().catch(() => {}); });
 function thump() {
   if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
@@ -228,6 +252,7 @@ function thump() {
 }
 
 /* ---- voice: ONLY in auto-narrate. The audio drives everything, so voice, caption, scroll and doors can't drift apart. ---- */
+const VA = new Audio();                                                // the single voice player (reused for every line)
 let curDone = null, capPhrase = -2, autoLine = -1, autoTok = 0, autoAudio = null, lineT0 = 0, lineEst = 1800, lineEnded = false, autoTimer = 0;
 function pickVoice() { const v = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang)); return v.find((x) => /daniel|david|alex|mark|george|james|guy|fred|ralph|bruce|male/i.test(x.name)) || v[0] || null; }
 function stopVoice() { autoTok++; clearTimeout(autoTimer); if (autoAudio) { autoAudio.pause(); autoAudio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
@@ -248,8 +273,8 @@ function playLine(i) {
     const u = new SpeechSynthesisUtterance(text); u.pitch = .45; u.rate = .82; const v = pickVoice(); if (v) u.voice = v;
     u.onend = done; u.onerror = done; speechSynthesis.speak(u); setTimeout(done, lineEst * 1.7 + 2500); };
   if (muted) return void setTimeout(done, lineEst);                      // sound off: same timing, silent
-  const a = new Audio(VOICE_DIR + String(i + 1).padStart(2, '0') + '.mp3'); autoAudio = a;
-  const sp = SPAN[i]; if (sp) a.addEventListener('loadedmetadata', () => { if (a.currentTime < sp[0] - .04) a.currentTime = Math.max(0, sp[0] - .03); }, { once: true });   // skip leading silence
+  const a = VA; autoAudio = a; a.src = VOICE_DIR + String(i + 1).padStart(2, '0') + '.mp3';
+  const sp = SPAN[i]; a.onloadedmetadata = () => { if (sp && a.currentTime < sp[0] - .04) a.currentTime = Math.max(0, sp[0] - .03); };   // skip leading silence
   a.onended = done; a.onerror = tts; a.play().catch(tts);
 }
 function setAuto(v) {
@@ -258,7 +283,6 @@ function setAuto(v) {
   const p = prog(); playLine(p > .98 ? 0 : Math.min(N - 1, Math.floor(p * N)));       // start from the current line (or replay from the start)
 }
 autoBtn.onclick = () => setAuto(!auto);
-sndBtn.onclick = () => { muted = !muted; sndBtn.textContent = 'SOUND: ' + (muted ? 'OFF' : 'ON'); if (master) master.gain.value = muted ? 0 : 1; if (bg) bg.muted = muted; if (auto && autoLine >= 0) playLine(autoLine); };
 ['wheel', 'touchmove'].forEach((e) => addEventListener(e, () => { if (auto && started) setAuto(false); }, { passive: true }));   // the user takes over: voice stops
 addEventListener('keydown', (e) => { if (auto && started && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) setAuto(false); });
 
