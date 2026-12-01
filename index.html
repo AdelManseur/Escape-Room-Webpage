@@ -91,7 +91,7 @@ const STORY = [
   { t: 'Will you escape... or become part of the story?' },
   { t: 'Register now. If you dare.' },
 ];
-const N = STORY.length, VOICE_DIR = 'voice_/', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const N = STORY.length, VOICE_DIR = 'voice/', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CAPS = [[[0.0,"The building went silent long before you arrived."]],[[0.0,"Many paths."],[1.34,"One place."],[2.85,"And something waiting beyond the doors."]],[[0.0,"They called it the Deep One."],[2.46,"It watches."],[3.83,"It never blinks."]],[[0.0,"Those who walked into the dark..."],[2.45,"did not walk out."]],[[0.0,"Only a few made it back."],[2.26,"They became the last survivors."]],[[0.0,"Now the doors are closing."],[2.13,"There is no turning back."]],[[0.0,"Behind you,"],[1.02,"a locked room."],[2.55,"Ahead,"],[3.41,"a puzzle that you must solve."]],[[0.0,"Every clue is a heartbeat."],[2.53,"Every second,"],[3.71,"a step closer to the light."]],[[0.0,"You have one chance."],[1.74,"Trust your team,"],[3.09,"and nobody else."]],[[0.0,"On December the third,"],[1.34,"we open the doors to The Last Survivors."]],[[0.0,"Will you escape..."],[1.34,"or become part of the story?"]],[[0.0,"Register now."],[1.43,"If you dare."]]];   // [[seconds-into-clip, phrase], ...] per line, measured from your ElevenLabs clips
 CAPS.forEach((c, i) => STORY[i].c = c);
 const SPAN = [[0.07,3.9],[0.04,5.3],[0.07,5.3],[0.04,3.86],[0.06,4.4],[0.03,3.97],[0.04,5.02],[0.04,6.0],[0.05,4.53],[0.04,4.15],[0.04,4.15],[0.07,3.31]];   // [voice start, voice end] seconds per clip: the silence before/after is skipped
