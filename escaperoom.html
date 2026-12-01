@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" class="lock">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Last Survivors — Escape Room</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap">
+<style>
+  :root { --lilac: #b79cff; --ink: #e4dcff; --red: #c4161f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #04010a; color: var(--ink); font-family: 'Cinzel', Georgia, serif; }
+  html.lock { overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 42%, rgba(2,0,6,.88) 100%); }
+  #track { position: relative; }
+  #brand { position: fixed; left: 18px; top: 16px; font-size: 12px; letter-spacing: .32em; color: var(--lilac); opacity: .75; }
+  #brand b { color: #d33; font-weight: 500; }
+  #ctl { position: fixed; right: 14px; top: 12px; display: flex; gap: 8px; z-index: 5; }
+  .pill { font: 500 11px 'Cinzel', serif; letter-spacing: .18em; color: var(--ink); background: rgba(30,12,70,.55); border: 1px solid rgba(160,130,255,.45);
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(5px); }
+  .pill:hover, .pill.on { background: rgba(110,70,230,.55); }
+  #cap { position: fixed; left: 50%; bottom: 17vh; transform: translateX(-50%) translateY(8px); width: min(900px, 90vw); text-align: center; opacity: 0;
+    font-size: clamp(18px, 2.7vw, 30px); line-height: 1.5; letter-spacing: .05em; color: #ddd2ff; text-shadow: 0 0 18px rgba(130,80,255,.9), 0 2px 6px #000;
+    transition: opacity .45s, transform .45s; pointer-events: none; }
+  #cap.in { opacity: 1; transform: translateX(-50%); }
+  #hint { position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%); font-size: 12px; letter-spacing: .4em; color: var(--lilac); opacity: 0; transition: opacity .6s; pointer-events: none; animation: bob 1.8s infinite; }
+  #hint.on { opacity: .85; }
+  @keyframes bob { 50% { transform: translateX(-50%) translateY(6px); } }
+  #bar { position: fixed; left: 0; bottom: 0; height: 2px; width: 0; background: linear-gradient(90deg, #5b34c9, #c4161f); }
+  .btn { font: 700 15px 'Cinzel', serif; letter-spacing: .22em; color: #fff; text-decoration: none; cursor: pointer; padding: 15px 34px; border-radius: 999px;
+    background: linear-gradient(#a30f19, #55060e); border: 1px solid #e0424c; box-shadow: 0 0 26px rgba(196,22,31,.55), inset 0 0 12px rgba(255,120,120,.25); }
+  .btn:hover { filter: brightness(1.25); }
+  #reg { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 6; white-space: nowrap; }
+  #reg.show { opacity: 1; pointer-events: auto; }
+  #intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #04010a; }
+  #intro .card { width: min(640px, 100%); padding: 44px 26px; border: 1px solid rgba(150,120,240,.55); outline: 1px solid rgba(150,120,240,.25); outline-offset: 7px; }
+  #intro small { display: block; font-size: 12px; letter-spacing: .5em; color: #9b86e6; }
+  #intro h1 { margin: 14px 0 6px; font-size: clamp(30px, 7vw, 56px); line-height: 1.05; font-weight: 700; color: #bda4ff; text-shadow: 0 0 22px rgba(110,70,230,.8); }
+  #intro h2 { margin: 0 0 18px; font-size: clamp(16px, 3.6vw, 24px); letter-spacing: .5em; font-weight: 500; color: #d2222c; }
+  #intro p { margin: 0 0 26px; font-size: 13px; letter-spacing: .2em; color: #9a8bd0; }
+  #intro .row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  #intro .btn.alt { background: rgba(40,16,100,.5); border-color: #8466e8; box-shadow: 0 0 20px rgba(110,70,230,.4); }
+  #intro em { display: block; margin-top: 22px; font: 400 11px 'Cinzel', serif; font-style: normal; letter-spacing: .18em; color: #6f62a4; }
+</style>
+</head>
+<body>
+<div id="track"></div>
+<div id="vig"></div>
+<div id="brand">THE LAST SURVIVORS · <b>ESCAPE ROOM</b></div>
+<div id="ctl"><button class="pill" id="autoBtn" type="button">▶ AUTO-NARRATE</button><button class="pill" id="sndBtn" type="button">SOUND: ON</button></div>
+<div id="cap" aria-live="polite"></div>
+<div id="hint">SCROLL ↓</div>
+<div id="bar"></div>
+<a id="reg" class="btn" href="register.html">REGISTER NOW →</a>
+
+<div id="intro">
+  <div class="card">
+    <small>YOU ARE INVITED TO</small>
+    <h1>THE LAST SURVIVORS</h1>
+    <h2>ESCAPE ROOM</h2>
+    <p>DECEMBER 1</p>
+    <div class="row">
+      <button class="btn" id="goManual" type="button">ENTER</button>
+    </div>
+    <!--<em>Press AUTO-NARRATE (top right) to hear the story. Contains flickering lights and loud sounds.</em>-->
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ======================= STORY =======================
+   One caption + one voice line each. scare:true = the lights go crazy when the line starts.
+   VOICE plays ONLY in auto-narrate. Put one file per line in voice/ : 01.mp3, 02.mp3 ... (see make_voice.py).
+   In auto-narrate the audio is the clock: caption, scroll position and doors all follow it. If a file is missing, a deepened
+   browser voice is used instead (test mode). Manual scrolling = captions only, no voice. */
+const STORY = [
+  { t: 'The building went silent long before you arrived.' },
+  { t: 'Many paths. One place. And something waiting beyond the doors.' },
+  { t: 'They called it the Deep One. It watches. It never blinks.', scare: true },
+  { t: 'Those who walked into the dark... did not walk out.', scare: true },
+  { t: 'Only a few made it back. They became the last survivors.' },
+  { t: 'Now the doors are closing. There is no turning back.', scare: true },
+  { t: 'Behind you, a locked room. Ahead, a puzzle that you must solve.' },
+  { t: 'Every clue is a heartbeat. Every second, a step closer to the light.' },
+  { t: 'You have one chance. Trust your team, and nobody else.', scare: true },
+  { t: 'On December the third, we open the doors to The Last Survivors.' },
+  { t: 'Will you escape... or become part of the story?' },
+  { t: 'Register now. If you dare.' },
+];
+const N = STORY.length, VOICE_DIR = 'voice_/', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CAPS = [[[0.0,"The building went silent long before you arrived."]],[[0.0,"Many paths."],[1.34,"One place."],[2.85,"And something waiting beyond the doors."]],[[0.0,"They called it the Deep One."],[2.46,"It watches."],[3.83,"It never blinks."]],[[0.0,"Those who walked into the dark..."],[2.45,"did not walk out."]],[[0.0,"Only a few made it back."],[2.26,"They became the last survivors."]],[[0.0,"Now the doors are closing."],[2.13,"There is no turning back."]],[[0.0,"Behind you,"],[1.02,"a locked room."],[2.55,"Ahead,"],[3.41,"a puzzle that you must solve."]],[[0.0,"Every clue is a heartbeat."],[2.53,"Every second,"],[3.71,"a step closer to the light."]],[[0.0,"You have one chance."],[1.74,"Trust your team,"],[3.09,"and nobody else."]],[[0.0,"On December the third,"],[1.34,"we open the doors to The Last Survivors."]],[[0.0,"Will you escape..."],[1.34,"or become part of the story?"]],[[0.0,"Register now."],[1.43,"If you dare."]]];   // [[seconds-into-clip, phrase], ...] per line, measured from your ElevenLabs clips
+CAPS.forEach((c, i) => STORY[i].c = c);
+const SPAN = [[0.07,3.9],[0.04,5.3],[0.07,5.3],[0.04,3.86],[0.06,4.4],[0.03,3.97],[0.04,5.02],[0.04,6.0],[0.05,4.53],[0.04,4.15],[0.04,4.15],[0.07,3.31]];   // [voice start, voice end] seconds per clip: the silence before/after is skipped
+const GAP_MS = 250;                                                    // pause between two voice lines (was 1000 + the silence inside each clip)
+fetch(VOICE_DIR + 'captions.json').then((r) => r.ok ? r.json() : null).then((j) => { if (!j) return; const c = Array.isArray(j) ? j : j.captions; c.forEach((x, i) => { if (STORY[i]) STORY[i].c = x; }); if (j.spans) j.spans.forEach((x, i) => { if (x) SPAN[i] = x; }); }).catch(() => {});   // written by sync_captions.py
+
+/* ======================= 3D: a very simple elevator, fixed camera ======================= */
+const R = new THREE.WebGLRenderer({ antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
+document.body.prepend(R.domElement);
+const S = new THREE.Scene(); S.background = new THREE.Color(0x04010a); S.fog = new THREE.FogExp2(0x05010c, 0.045);
+const cam = new THREE.PerspectiveCamera(55, 1, 0.05, 60); cam.position.set(0, 1.45, 0.85); cam.lookAt(0, 1.3, -1.6);
+
+const mat = (c, m, r, o = {}) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, ...o });
+const wallM = mat(0x4b4660, .45, .5), trimM = mat(0x8f86b4, .8, .3), doorM = mat(0x6a6288, .8, .32), floorM = mat(0x16121f, .4, .3);
+const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); S.add(o); return o; };
+box(2.4, .05, 2.4, 0, 0, -.3, floorM); box(2.4, .05, 2.4, 0, 2.4, -.3, wallM);              // floor, ceiling
+box(.05, 2.4, 2.4, -1.2, 1.2, -.3, wallM); box(.05, 2.4, 2.4, 1.2, 1.2, -.3, wallM); box(2.4, 2.4, .05, 0, 1.2, .9, wallM); // side + back walls
+box(.6, 2.4, .1, -.9, 1.2, -1.5, wallM); box(.6, 2.4, .1, .9, 1.2, -1.5, wallM); box(1.2, .3, .1, 0, 2.25, -1.5, wallM);   // front wall around the doorway
+box(.04, 2.1, .12, -.6, 1.05, -1.49, trimM); box(.04, 2.1, .12, .6, 1.05, -1.49, trimM); box(1.24, .04, .12, 0, 2.1, -1.49, trimM); // door frame
+const leafL = box(.62, 2.1, .05, -.31, 1.05, -1.58, doorM), leafR = box(.62, 2.1, .05, .31, 1.05, -1.58, doorM);              // door leaves (slide into the wall)
+for (const x of [-1.14, 1.14]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, 2.2, 12), trimM); r.rotation.x = Math.PI / 2; r.position.set(x, .95, -.3); S.add(r); } // handrails
+box(.03, .5, .2, 1.17, 1.25, -1.0, trimM);                                                                                       // button panel
+const led = mat(0x200000, 0, .5, { emissive: 0xff1020, emissiveIntensity: 1 });
+[1.1, 1.25, 1.4].forEach((y) => box(.04, .05, .05, 1.15, y, -1.0, led));
+const ceilM = mat(0x111111, 0, .5, { emissive: 0xcfc3ff, emissiveIntensity: 2.2 }); box(1, .02, .8, 0, 2.37, -.3, ceilM);        // ceiling light panel
+const ceilL = new THREE.PointLight(0xd5ccff, 18, 9, 2); ceilL.position.set(0, 2.15, -.2); S.add(ceilL);
+const ambL = new THREE.AmbientLight(0x8a7fc0, .5); S.add(ambL);
+const emerg = new THREE.PointLight(0xff1020, 0, 6, 2); emerg.position.set(0, 2.1, -.6); S.add(emerg);
+
+/* ---- what is behind the doors: a purple void, a glossy floor, drifting feathers... and the Octobit octopus, watching ---- */
+const floorOut = new THREE.Mesh(new THREE.PlaneGeometry(18, 26), mat(0x0c0618, .5, .22)); floorOut.rotation.x = -Math.PI / 2; floorOut.position.set(0, 0, -14); S.add(floorOut);
+const rim1 = new THREE.PointLight(0x8a4dff, 140, 28, 2); rim1.position.set(-3.5, 3.5, -12); S.add(rim1);
+const rim2 = new THREE.PointLight(0xb98cff, 45, 18, 2); rim2.position.set(2.6, 2.6, -6.5); S.add(rim2);
+const oct = new THREE.Group(); oct.scale.setScalar(.6); S.add(oct);
+/* Simple Octobit-logo octopus, front view: round head, small slanted eyes low on the face, a collar, and 4+4 smooth symmetric tentacles
+   that fan out and end in spiral curls. Matte dark violet (same palette as before), only a soft rim from the existing lights. */
+const octoM = new THREE.MeshPhysicalMaterial({ color: 0x1c0842, roughness: .45, metalness: .05, clearcoat: .3, clearcoatRoughness: .5, emissive: 0x1d0046, emissiveIntensity: .6, side: THREE.DoubleSide });
+const K = 1.5, HY = 1.75;                                               // 1 head radius = 1.5 scene units
+const head = new THREE.Mesh(new THREE.SphereGeometry(K, 64, 48), octoM); head.scale.set(1, 1.08, .96); head.position.y = HY; oct.add(head);
+const bodyU = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), octoM); bodyU.scale.set(2.05, .95, .8); bodyU.position.set(0, -.3, -.05); oct.add(bodyU);   // wide upper body under the head
+const bodyL = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), octoM); bodyL.scale.set(1.15, .95, .7); bodyL.position.set(0, -1.15, -.05); oct.add(bodyL);   // narrower lower body (roots of the bottom pair)
+const HP = (x, y) => { const rel = (y - HY) / 1.62, z = 1.44 * Math.sqrt(Math.max(0, 1 - (x / K) ** 2 - rel * rel)); return new THREE.Vector3(x, y, z); };
+const shine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.9, 2.7], [-.74, 3.0], [-.45, 3.2], [-.1, 3.28]].map(([x, y]) => HP(x, y).multiplyScalar(1.006))), 24, .05, 8),
+  new THREE.MeshBasicMaterial({ color: 0xcdb8ff, transparent: true, opacity: .4, fog: false })); oct.add(shine);   // soft shine, like the logo's
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(170,120,255,.55)'); gr.addColorStop(1, 'rgba(120,60,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const eyeShape = new THREE.Shape(); eyeShape.moveTo(-.5, -.14); eyeShape.quadraticCurveTo(-.05, .44, .62, .22); eyeShape.quadraticCurveTo(.1, -.3, -.5, -.14);
+const eyeGeo = new THREE.ShapeGeometry(eyeShape, 12), eyeM = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, side: THREE.DoubleSide }), eyes = [];
+for (const sg of [-1, 1]) {
+  const e = new THREE.Mesh(eyeGeo, eyeM); e.scale.set(sg * .6, .6, 1); e.position.set(sg * .54, .86, 1.1); e.rotation.y = -sg * .3; e.userData.sy = .6; oct.add(e); eyes.push(e);
+  const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: .8 })); g.scale.set(1.2, .8, 1); g.position.set(sg * .54, .88, 1.2); oct.add(g);
+}
+// tentacle centre-lines: [outward distance, height] in head radii (right side; mirrored for the left), then a spiral curl (dir +1 = counter-clockwise)
+const TDEF = [
+  { p: [[.45, -1.05], [.89, -1.03], [1.5, -.64], [1.86, -.21], [1.96, .26]], dir: -1, rc: .42, turns: 1.5 },      // upper: rises beside the head, curls outward
+  { p: [[.6, -1.3], [1.14, -1.29], [1.86, -1.03], [2.5, -.64], [2.97, -.46]], dir: -1, rc: .45, turns: 1.6 },   // middle
+  { p: [[.75, -1.55], [1.36, -1.86], [2.14, -2.0], [2.79, -2.07], [3.07, -2.26]], dir: 1, rc: .45, turns: 1.6 },  // lower
+  { p: [[.05, -1.45], [.12, -1.85], [.29, -2.21], [.83, -2.5], [1.4, -2.79], [1.79, -2.86]], dir: 1, rc: .42, turns: 1.6 },     // bottom "moustache"
+];
+const SEG = 170, ARC = 100, RING = 16;
+function centreLine(td) {
+  const c = new THREE.CatmullRomCurve3(td.p.map(([d, v]) => new THREE.Vector3(d, v, 0))), pts = [];
+  for (let i = 0; i < ARC; i++) { const p = c.getPoint(i / (ARC - 1)); pts.push([p.x, p.y]); }
+  const e = c.getPoint(1), tg = c.getTangent(1), al = Math.atan2(tg.y, tg.x), lx = -Math.sin(al), ly = Math.cos(al);
+  const cx = e.x + td.dir * td.rc * lx, cy = e.y + td.dir * td.rc * ly, th0 = al - td.dir * Math.PI / 2;
+  for (let j = 1; j <= SEG - ARC; j++) { const q = j / (SEG - ARC), th = th0 + td.dir * q * td.turns * 2 * Math.PI, rc = td.rc * (1 - .75 * q); pts.push([cx + rc * Math.cos(th), cy + rc * Math.sin(th)]); }
+  return pts;
+}
+function tubeGeo(pts, sg) {                                              // smooth, tapered, slightly flattened tube (like the flat logo shapes)
+  const pos = [], idx = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const s = i / (n - 1), a = pts[Math.min(i + 1, n - 1)], b = pts[Math.max(i - 1, 0)];
+    let tx = a[0] - b[0], ty = a[1] - b[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const nx = -ty, ny = tx, tip = Math.max(0, (s - .96) / .04), r = (.1 + .34 * Math.pow(1 - s, 1.1)) * (1 - tip * tip);
+    for (let j = 0; j < RING; j++) { const f = j / RING * Math.PI * 2, c = Math.cos(f) * r, d = Math.sin(f) * r * .65; pos.push(sg * (pts[i][0] * K + nx * c), pts[i][1] * K + ny * c, d + .15); }
+  }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < RING; j++) { const A = i * RING + j, B = i * RING + (j + 1) % RING, C = (i + 1) * RING + j, D = (i + 1) * RING + (j + 1) % RING; idx.push(A, B, C, B, D, C); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const tents = [];
+TDEF.forEach((td, k) => { const pts = centreLine(td); for (const sg of [1, -1]) { const m = new THREE.Mesh(tubeGeo(pts, sg), octoM); m.position.y = HY; oct.add(m); tents.push({ m, sg, ph: k + (sg < 0 ? 4 : 0) }); } });
+const tentacles = (t) => tents.forEach((o) => { o.m.rotation.z = o.sg * Math.sin(t * .7 + o.ph) * .035; });   // gentle sway
+const PN = 160, pPos = new Float32Array(PN * 3);
+for (let i = 0; i < PN; i++) pPos.set([(Math.random() - .5) * 12, Math.random() * 5, -2 - Math.random() * 12], i * 3);
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+S.add(new THREE.Points(pGeo, new THREE.PointsMaterial({ size: .045, color: 0x9a6bff, transparent: true, opacity: .6, depthWrite: false })));
+
+/* ---- lights that go on and off: bursts of flicker, short blackouts (red emergency glow) ---- */
+let lightOn = 1, burst = 0, nextL = 1.5;
+const scare = (n = 3) => { if (!calm) { burst = n * 2; nextL = 0; } };
+function flicker(t) {
+  if (t > nextL) {
+    if (burst > 0) { burst--; lightOn = lightOn ? 0 : 1; nextL = t + (lightOn ? .03 + Math.random() * .1 : .04 + Math.random() * .13); }
+    else { lightOn = 1; nextL = t + 2 + Math.random() * 4.5;
+      if (!calm && Math.random() < .55) { burst = 2 * (2 + Math.floor(Math.random() * 4)); nextL = t + .2; }
+      else if (Math.random() < .35) { lightOn = 0; nextL = t + .5 + Math.random() * .9; } }
+  }
+  const v = lightOn ? .82 + .18 * Math.random() : 0;
+  ceilM.emissiveIntensity = 2.2 * v; ceilL.intensity = 18 * v; ambL.intensity = lightOn ? .5 : .07;
+  emerg.intensity = lightOn ? .4 : 5 + 2 * Math.sin(t * 6); led.emissiveIntensity = .6 + .5 * Math.sin(t * 3);
+}
+
+/* ======================= scroll -> story position, doors ======================= */
+const track = document.getElementById('track'), cap = document.getElementById('cap'), hint = document.getElementById('hint'), reg = document.getElementById('reg'), bar = document.getElementById('bar');
+const autoBtn = document.getElementById('autoBtn'), sndBtn = document.getElementById('sndBtn');
+const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+const prog = () => Math.min(1, Math.max(0, scrollY / maxScroll()));
+const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+function resize() {
+  R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 78 : 55; cam.updateProjectionMatrix();
+  track.style.height = innerHeight * (1 + N * .9) + 'px';
+}
+addEventListener('resize', resize); resize();
+
+let started = false, auto = false, muted = false, cur = 0, openAmt = 1, thumped = false;
+
+/* ---- ambience (generated, no files) ---- */
+let AC, master;
+const BG_SRC = 'bgsound/horror.mp3', BG_VOL = .35, BG_DUCK = .16;   // background loop: normal volume / lowered while the narrator talks
+let bg = null;
+function startAudio() {
+  AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.connect(AC.destination);   // only used for the door "thump"
+  bg = new Audio(BG_SRC); bg.loop = true; bg.volume = auto ? BG_DUCK : BG_VOL; bg.muted = muted;
+  bg.onerror = () => console.warn('[bgsound] cannot load', bg.src, '- check the path/file name');
+  bg.play().catch((e) => console.warn('[bgsound] play refused:', e.name));
+}
+const duck = (on) => { if (bg) bg.volume = on ? BG_DUCK : BG_VOL; };
+document.addEventListener('visibilitychange', () => { if (!bg) return; if (document.hidden) bg.pause(); else if (!muted) bg.play().catch(() => {}); });
+function thump() {
+  if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + .5); g.gain.setValueAtTime(.8, t); g.gain.exponentialRampToValueAtTime(.001, t + .8);
+  o.connect(g).connect(master); o.start(); o.stop(t + .9);
+}
+
+/* ---- voice: ONLY in auto-narrate. The audio drives everything, so voice, caption, scroll and doors can't drift apart. ---- */
+let curDone = null, capPhrase = -2, autoLine = -1, autoTok = 0, autoAudio = null, lineT0 = 0, lineEst = 1800, lineEnded = false, autoTimer = 0;
+function pickVoice() { const v = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang)); return v.find((x) => /daniel|david|alex|mark|george|james|guy|fred|ralph|bruce|male/i.test(x.name)) || v[0] || null; }
+function stopVoice() { autoTok++; clearTimeout(autoTimer); if (autoAudio) { autoAudio.pause(); autoAudio = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function lineProg() {                                                   // 0..1 progress of the current line's voice
+  if (lineEnded) return 1;
+  const a = autoAudio, sp = SPAN[autoLine], k = a && !a.paused && isFinite(a.duration) && a.duration > 0 ? (sp ? (a.currentTime - sp[0]) / (sp[1] - sp[0]) : a.currentTime / a.duration) : (performance.now() - lineT0) / lineEst;
+  return Math.min(.999, Math.max(0, k));
+}
+function playLine(i) {
+  stopVoice(); autoLine = cur = i; lineEnded = false; if (STORY[i].scare) scare(3);
+  capPhrase = muted || !STORY[i].c ? -2 : 0; showText(capPhrase === 0 ? STORY[i].c[0][1] : STORY[i].t);   // phrase 1 now; the others follow the audio time
+  const tok = autoTok, text = STORY[i].t; lineT0 = performance.now(); lineEst = Math.max(1800, text.length * 62);
+  const done = () => { if (tok !== autoTok || lineEnded) return; lineEnded = true; if (autoAudio) autoAudio.pause(); if (i < N - 1) autoTimer = setTimeout(() => { if (auto && tok === autoTok) playLine(i + 1); }, GAP_MS); };
+  curDone = done;
+  let fell = false;
+  const tts = () => { if (fell || tok !== autoTok) return; fell = true; autoAudio = null; lineT0 = performance.now(); capPhrase = -2; showText(text);      // no mp3 yet: browser voice (test)
+    if (!('speechSynthesis' in window)) return void setTimeout(done, lineEst);
+    const u = new SpeechSynthesisUtterance(text); u.pitch = .45; u.rate = .82; const v = pickVoice(); if (v) u.voice = v;
+    u.onend = done; u.onerror = done; speechSynthesis.speak(u); setTimeout(done, lineEst * 1.7 + 2500); };
+  if (muted) return void setTimeout(done, lineEst);                      // sound off: same timing, silent
+  const a = new Audio(VOICE_DIR + String(i + 1).padStart(2, '0') + '.mp3'); autoAudio = a;
+  const sp = SPAN[i]; if (sp) a.addEventListener('loadedmetadata', () => { if (a.currentTime < sp[0] - .04) a.currentTime = Math.max(0, sp[0] - .03); }, { once: true });   // skip leading silence
+  a.onended = done; a.onerror = tts; a.play().catch(tts);
+}
+function setAuto(v) {
+  auto = v; duck(v); autoBtn.classList.toggle('on', v); autoBtn.textContent = v ? '❚❚ AUTO: ON' : '▶ AUTO-NARRATE';
+  if (!v) { stopVoice(); autoLine = -1; return; }
+  const p = prog(); playLine(p > .98 ? 0 : Math.min(N - 1, Math.floor(p * N)));       // start from the current line (or replay from the start)
+}
+autoBtn.onclick = () => setAuto(!auto);
+sndBtn.onclick = () => { muted = !muted; sndBtn.textContent = 'SOUND: ' + (muted ? 'OFF' : 'ON'); if (master) master.gain.value = muted ? 0 : 1; if (bg) bg.muted = muted; if (auto && autoLine >= 0) playLine(autoLine); };
+['wheel', 'touchmove'].forEach((e) => addEventListener(e, () => { if (auto && started) setAuto(false); }, { passive: true }));   // the user takes over: voice stops
+addEventListener('keydown', (e) => { if (auto && started && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) setAuto(false); });
+
+let capTok = 0;
+function showText(txt) { const k = ++capTok; cap.classList.remove('in'); setTimeout(() => { if (k !== capTok) return; cap.textContent = txt; cap.classList.add('in'); }, 200); }
+function showCaption(i) { showText(STORY[i].t); }                   // manual scrolling: the whole line
+function begin() {
+  if (started) return; started = true; document.getElementById('intro').style.display = 'none'; document.documentElement.classList.remove('lock');
+  scrollTo(0, 0); startAudio(); setAuto(true);          // auto-narrate by default; click AUTO or scroll to take over
+}
+document.getElementById('goManual').onclick = () => begin();
+
+/* ======================= main loop ======================= */
+const clock = new THREE.Clock(); let blinkAt = 3;
+R.setAnimationLoop(() => {
+  if (auto && autoLine >= 0) scrollTo(0, (autoLine + lineProg()) / N * maxScroll());
+  if (auto && autoAudio && !lineEnded && curDone && SPAN[autoLine] && autoAudio.currentTime >= SPAN[autoLine][1] + .12) curDone();   // voice finished: don't wait for the silent tail
+  if (auto && autoAudio && capPhrase >= 0 && !lineEnded) {                                            // caption = phrase at the audio's exact time
+    const c = STORY[autoLine].c, ct = autoAudio.currentTime; let j = 0; while (c && j + 1 < c.length && ct >= c[j + 1][0]) j++;
+    if (c && j !== capPhrase) { capPhrase = j; showText(c[j][1]); }
+  }                 // auto-narrate: the voice moves the page
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, p = started ? prog() : 0;
+  const idx = Math.min(N - 1, Math.floor(p * N));
+  if (started && !auto && idx !== cur) { cur = idx; showCaption(idx); if (STORY[idx].scare) scare(3); }   // manual scrolling: captions only, no voice
+  const target = 1 - Math.pow(p, .85); openAmt += (target - openAmt) * Math.min(1, dt * 3.2);   // doors follow the scroll, with weight
+  leafL.position.x = -(.31 + .62 * openAmt); leafR.position.x = .31 + .62 * openAmt;
+  if (openAmt < .015 && !thumped) { thumped = true; thump(); scare(4); } else if (openAmt > .12) thumped = false;
+  reg.classList.toggle('show', started && p > .985);
+  hint.classList.toggle('on', started && !auto && scrollY < 30);
+  bar.style.width = p * 100 + '%';
+
+  const closed = 1 - openAmt;                                           // the thing outside slowly comes closer as the doors close
+  oct.position.set(Math.sin(t * .3) * .2, 1.9 + Math.sin(t * .5) * .08, -9.2 + 4.4 * closed); oct.rotation.y = Math.sin(t * .25) * .12;
+  tentacles(t);
+  if (t > blinkAt) { eyes.forEach((e) => e.scale.y = .02); if (t > blinkAt + .14) { eyes.forEach((e) => e.scale.y = e.userData.sy); blinkAt = t + 3 + Math.random() * 4; } }
+  const a = pPos; for (let i = 0; i < PN; i++) { a[i * 3 + 1] -= dt * .12; a[i * 3] += Math.sin(t + i) * dt * .05; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 5; }
+  pGeo.attributes.position.needsUpdate = true;
+  flicker(t);
+  R.render(S, cam);
+});
+</script>
+</body>
+</html>
