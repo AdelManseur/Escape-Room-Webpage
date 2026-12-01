@@ -235,7 +235,7 @@ let started = false, auto = false, muted = false, cur = 0, openAmt = 1, thumped 
 
 /* ---- ambience (generated, no files) ---- */
 let AC, master;
-const BG_SRC = 'bgsound/horro.mp3', BG_VOL = .35, BG_DUCK = .16;   // background loop: normal volume / lowered while the narrator talks
+const BG_SRC = 'bgsound/horror.mp3', BG_VOL = .35, BG_DUCK = .16;   // background loop: normal volume / lowered while the narrator talks
 let bg = null, bgGain = null; const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function startAudio() {
   AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.connect(AC.destination);   // only used for the door "thump"
